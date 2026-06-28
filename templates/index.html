@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Brain Tumor Detection System</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #080e1a;
+      color: #dce8f8;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #0d1b30 0%, #091224 100%);
+      border-bottom: 1px solid #1e3a5f44;
+      padding: 18px 40px;
+      display: flex; align-items: center; gap: 16px;
+    }
+    header .logo { font-size: 2rem; }
+    header h1 { font-size: 1.5rem; font-weight: 800; color: #60b0ff; }
+    header p  { font-size: 0.82rem; color: #5a7090; margin-top: 2px; }
+    .badge {
+      margin-left: auto; background: #0d2040;
+      border: 1px solid #1e5080; border-radius: 6px;
+      padding: 6px 14px; font-size: 0.75rem; color: #60b0ff;
+    }
+
+    /* ── Main Layout ── */
+    .main {
+      max-width: 1100px; margin: 0 auto;
+      padding: 40px 20px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+    }
+    @media (max-width: 768px) { .main { grid-template-columns: 1fr; } }
+
+    /* ── Left Panel ── */
+    .panel {
+      background: #0d1b30;
+      border: 1px solid #1e3a5f;
+      border-radius: 16px;
+      padding: 28px;
+    }
+    .panel-title {
+      font-size: 1rem; font-weight: 700; color: #a0c4f8;
+      margin-bottom: 20px;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    /* Upload Zone */
+    .upload-zone {
+      border: 2px dashed #1e3a5f;
+      border-radius: 12px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      background: #091224;
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: #5baaff;
+      background: #0d1f3a;
+    }
+    .upload-zone input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+    .upload-icon { font-size: 3rem; margin-bottom: 12px; }
+    .upload-text { font-size: 0.95rem; color: #6a90b8; margin-bottom: 6px; }
+    .upload-hint { font-size: 0.78rem; color: #3a5070; }
+
+    /* Preview */
+    #preview-container { display:none; margin-top:20px; text-align:center; }
+    #preview-img {
+      max-width:100%; max-height:280px;
+      border-radius:10px; border:1px solid #1e3a5f;
+    }
+    #preview-name { font-size:0.78rem; color:#5a7090; margin-top:8px; }
+
+    /* Btn */
+    .btn-detect {
+      width:100%; margin-top:20px;
+      background: linear-gradient(90deg, #1a5abf, #0e3a8f);
+      color:#fff; border:none; border-radius:10px;
+      padding:14px; font-size:1rem; font-weight:700;
+      cursor:pointer; transition:all 0.3s;
+    }
+    .btn-detect:hover { background:linear-gradient(90deg,#2a6ad4,#1a4aaa); transform:translateY(-1px); }
+    .btn-detect:disabled { opacity:0.5; cursor:not-allowed; transform:none; }
+
+    /* Info boxes */
+    .info-boxes { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:20px; }
+    .info-box { background:#091224; border:1px solid #1e3a5f; border-radius:8px; padding:12px; text-align:center; }
+    .info-box .val { font-size:1.1rem; font-weight:800; color:#60b0ff; }
+    .info-box .lbl { font-size:0.72rem; color:#4a6080; margin-top:2px; }
+
+    /* ── Right Panel (Results) ── */
+    #result-panel { display:none; }
+
+    .result-header {
+      padding: 20px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .result-icon  { font-size: 3rem; margin-bottom: 8px; }
+    .result-class { font-size: 1.5rem; font-weight: 900; margin-bottom: 4px; }
+    .result-conf  { font-size: 0.9rem; color: #a0b4cc; }
+
+    /* Confidence bar */
+    .conf-bar-wrap { margin: 16px 0; }
+    .conf-label { display:flex; justify-content:space-between; font-size:0.82rem; color:#6a80a0; margin-bottom:6px; }
+    .conf-bar-track { background:#0a1525; border-radius:6px; height:10px; overflow:hidden; }
+    .conf-bar-fill  { height:10px; border-radius:6px; transition:width 1s ease; }
+
+    /* Severity */
+    .severity-row { display:flex; align-items:center; justify-content:center; gap:10px; margin:14px 0; }
+    .severity-badge {
+      padding:5px 18px; border-radius:20px; font-size:0.82rem; font-weight:700;
+      border: 1px solid;
+    }
+    .sev-None     { background:#0d2a1a; color:#38d9a9; border-color:#38d9a944; }
+    .sev-Moderate { background:#2a1f0d; color:#fbbf24; border-color:#fbbf2444; }
+    .sev-High     { background:#2a0d0d; color:#ff6b6b; border-color:#ff6b6b44; }
+
+    /* All class probabilities */
+    .all-probs-title { font-size:0.88rem; font-weight:700; color:#7090b0; margin:16px 0 10px; }
+    .prob-row { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+    .prob-name  { font-size:0.8rem; color:#8899bb; width:140px; flex-shrink:0; }
+    .prob-track { flex:1; background:#091224; border-radius:4px; height:7px; }
+    .prob-fill  { height:7px; border-radius:4px; transition:width 1s ease; }
+    .prob-pct   { font-size:0.75rem; color:#6a80a0; width:38px; text-align:right; }
+
+    /* Description & Advice */
+    .desc-box {
+      background:#091224; border:1px solid #1e3a5f;
+      border-radius:10px; padding:16px; margin-top:14px;
+    }
+    .desc-label { font-size:0.75rem; color:#4a6080; margin-bottom:6px; font-weight:700; text-transform:uppercase; letter-spacing:1px; }
+    .desc-text  { font-size:0.85rem; color:#8090a8; line-height:1.7; }
+    .advice-box {
+      background:#0a1f35;
+      border:1px solid #1e5060;
+      border-left:3px solid #60b0ff;
+      border-radius:10px; padding:16px; margin-top:12px;
+    }
+    .advice-text { font-size:0.85rem; color:#7ab0d8; line-height:1.7; }
+
+    /* Disclaimer */
+    .disclaimer {
+      grid-column: 1/-1;
+      background:#1a1500; border:1px solid #f59e0b33;
+      border-radius:8px; padding:12px 18px;
+      font-size:0.8rem; color:#c08010; text-align:center;
+    }
+
+    /* Loader */
+    .loader { display:none; text-align:center; padding:40px; }
+    .spinner {
+      width:48px; height:48px;
+      border:3px solid #1e3a5f;
+      border-top-color:#5baaff;
+      border-radius:50%;
+      animation:spin 0.8s linear infinite;
+      margin:0 auto 16px;
+    }
+    @keyframes spin { to { transform:rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🧠</div>
+  <div>
+    <h1>Brain Tumor Detection System</h1>
+    <p>Deep Learning CNN | MRI Image Analysis | 4-Class Classification</p>
+  </div>
+  <div class="badge">TensorFlow / Keras CNN</div>
+</header>
+
+<div class="main">
+
+  <!-- LEFT: Upload Panel -->
+  <div class="panel">
+    <div class="panel-title">🖼️ Upload MRI Brain Scan</div>
+
+    <div class="upload-zone" id="upload-zone">
+      <input type="file" id="file-input" accept="image/*" onchange="onFileSelect(event)">
+      <div class="upload-icon">🧠</div>
+      <div class="upload-text">Drop your MRI image here</div>
+      <div class="upload-hint">Supports JPG, PNG, BMP, TIFF</div>
+    </div>
+
+    <div id="preview-container">
+      <img id="preview-img" src="" alt="MRI Preview">
+      <div id="preview-name"></div>
+    </div>
+
+    <button class="btn-detect" id="btn-detect" onclick="detect()" disabled>
+      🔍 Detect Tumor
+    </button>
+
+    <div class="info-boxes">
+      <div class="info-box">
+        <div class="val">224×224</div>
+        <div class="lbl">CNN Input Size</div>
+      </div>
+      <div class="info-box">
+        <div class="val">4</div>
+        <div class="lbl">Tumor Classes</div>
+      </div>
+      <div class="info-box">
+        <div class="val">Conv×4</div>
+        <div class="lbl">CNN Architecture</div>
+      </div>
+      <div class="info-box">
+        <div class="val">Softmax</div>
+        <div class="lbl">Output Layer</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Result Panel -->
+  <div class="panel">
+    <div class="panel-title">📊 Detection Results</div>
+
+    <!-- Loader -->
+    <div class="loader" id="loader">
+      <div class="spinner"></div>
+      <div style="color:#5a7090;font-size:0.9rem">Analyzing MRI scan...</div>
+    </div>
+
+    <!-- Placeholder -->
+    <div id="placeholder" style="text-align:center;padding:60px 20px;color:#3a5070;">
+      <div style="font-size:3rem;margin-bottom:16px">🔬</div>
+      <div style="font-size:0.95rem">Upload an MRI brain scan image to detect tumor type</div>
+      <div style="font-size:0.8rem;margin-top:10px;color:#2a4060">Glioma · Meningioma · Pituitary · No Tumor</div>
+    </div>
+
+    <!-- Result -->
+    <div id="result-panel">
+      <div id="result-header" class="result-header">
+        <div id="result-icon" class="result-icon"></div>
+        <div id="result-class" class="result-class"></div>
+        <div id="result-conf" class="result-conf"></div>
+      </div>
+
+      <div class="severity-row">
+        <span style="font-size:0.82rem;color:#5a7090">Severity:</span>
+        <span id="severity-badge" class="severity-badge"></span>
+      </div>
+
+      <div class="conf-bar-wrap">
+        <div class="conf-label"><span>Confidence</span><span id="conf-pct">0%</span></div>
+        <div class="conf-bar-track">
+          <div id="conf-bar" class="conf-bar-fill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div class="all-probs-title">All Class Probabilities</div>
+      <div id="all-probs"></div>
+
+      <div class="desc-box">
+        <div class="desc-label">About</div>
+        <div id="description" class="desc-text"></div>
+      </div>
+      <div class="advice-box">
+        <div class="desc-label" style="color:#4080a0">Medical Advice</div>
+        <div id="advice" class="advice-text"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Disclaimer -->
+  <div class="disclaimer">
+    ⚠️ This AI tool is for research and educational purposes only. It is NOT a substitute for professional medical diagnosis. Always consult a qualified radiologist or neurosurgeon for MRI interpretation.
+  </div>
+
+</div>
+
+<script>
+let selectedFile = null;
+
+function onFileSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  selectedFile = file;
+
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    document.getElementById('preview-img').src = ev.target.result;
+    document.getElementById('preview-name').textContent = file.name + ' (' + (file.size/1024).toFixed(1) + ' KB)';
+    document.getElementById('preview-container').style.display = 'block';
+    document.getElementById('btn-detect').disabled = false;
+    document.getElementById('result-panel').style.display = 'none';
+    document.getElementById('placeholder').style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+// Drag & drop
+const zone = document.getElementById('upload-zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => {
+  e.preventDefault(); zone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) {
+    document.getElementById('file-input').files = e.dataTransfer.files;
+    onFileSelect({ target: { files: [file] } });
+  }
+});
+
+async function detect() {
+  if (!selectedFile) return;
+
+  document.getElementById('loader').style.display = 'block';
+  document.getElementById('result-panel').style.display = 'none';
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('btn-detect').disabled = true;
+
+  const formData = new FormData();
+  formData.append('file', selectedFile);
+
+  try {
+    const res  = await fetch('/predict', { method: 'POST', body: formData });
+    const data = await res.json();
+
+    if (data.error) { alert('Error: ' + data.error); return; }
+
+    showResult(data);
+  } catch(e) {
+    alert('Detection failed: ' + e.message);
+  } finally {
+    document.getElementById('loader').style.display = 'none';
+    document.getElementById('btn-detect').disabled = false;
+  }
+}
+
+function showResult(r) {
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('result-panel').style.display = 'block';
+
+  // Header
+  const header = document.getElementById('result-header');
+  header.style.background = r.color + '22';
+  header.style.border = '1px solid ' + r.color + '44';
+  document.getElementById('result-icon').textContent  = r.icon;
+  document.getElementById('result-class').textContent = r.prediction;
+  document.getElementById('result-class').style.color = r.color;
+  document.getElementById('result-conf').textContent  = 'Confidence: ' + r.confidence + '%';
+
+  // Severity badge
+  const badge = document.getElementById('severity-badge');
+  badge.textContent = 'Severity: ' + r.severity;
+  badge.className   = 'severity-badge sev-' + r.severity;
+
+  // Confidence bar
+  document.getElementById('conf-pct').textContent = r.confidence + '%';
+  setTimeout(() => {
+    document.getElementById('conf-bar').style.width = r.confidence + '%';
+    document.getElementById('conf-bar').style.background = r.color;
+  }, 100);
+
+  // All probabilities
+  const allDiv = document.getElementById('all-probs');
+  allDiv.innerHTML = '';
+  r.class_probabilities.forEach(p => {
+    allDiv.innerHTML += `
+      <div class="prob-row">
+        <div class="prob-name">${p.class}</div>
+        <div class="prob-track">
+          <div class="prob-fill" style="width:0%;background:${p.color}" data-width="${p.probability}"></div>
+        </div>
+        <div class="prob-pct">${p.probability}%</div>
+      </div>`;
+  });
+  setTimeout(() => {
+    document.querySelectorAll('.prob-fill').forEach(el => {
+      el.style.width = el.dataset.width + '%';
+    });
+  }, 100);
+
+  // Description & advice
+  document.getElementById('description').textContent = r.description;
+  document.getElementById('advice').textContent = r.advice;
+
+  // If result came with image
+  if (r.image_b64) {
+    document.getElementById('preview-img').src = 'data:image/jpeg;base64,' + r.image_b64;
+  }
+
+  document.getElementById('result-panel').scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+</body>
+</html>

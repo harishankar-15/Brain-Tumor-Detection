@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+venv/
+.venv/
+
+# Model weights (too large for GitHub)
+*.h5
+*.pkl
+*.joblib
+model/weights/
+
+# Uploads
+static/uploads/
+
+# OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
